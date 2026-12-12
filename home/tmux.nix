@@ -48,6 +48,10 @@
       # Window / pane numbering
       setw -g pane-base-index 1
       set -g renumber-windows on
+      # Atuin's output-capture pty-proxy is the process tmux sees for every
+      # shell pane. Use the terminal title in that case, so app/shell titles
+      # remain useful instead of every window being named "atuin".
+      set -g automatic-rename-format '#{?pane_in_mode,[tmux],#{?#{==:#{pane_current_command},atuin},#{pane_title},#{pane_current_command}}}#{?pane_dead,[dead],}'
 
       # Copy mode (vi) -> Wayland clipboard
       bind-key -T copy-mode-vi v send-keys -X begin-selection
