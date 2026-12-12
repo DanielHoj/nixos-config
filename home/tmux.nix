@@ -5,6 +5,19 @@
 # replaced by the Stylix theme. (Kept Stylix-independent so this module works in
 # the headless `base` home profile too — the two pane-border colours below are
 # hardcoded kanagawa values rather than pulled from the Stylix palette.)
+let
+  opencodeSessions = pkgs.tmuxPlugins.mkTmuxPlugin {
+    pluginName = "opencode-sessions";
+    version = "unstable-2026-04-28";
+    rtpFilePath = "opencode-sessions.tmux";
+    src = pkgs.fetchFromGitHub {
+      owner = "guysoft";
+      repo = "tmux-resurrect-opencode-sessions";
+      rev = "350fb7f748adc3b0571ea62dab79ffc40ebec5e7";
+      hash = "sha256-41yxfs+2TixSQAEjMTuFjrhiGxGDOYhI5YQBPD6OwoQ=";
+    };
+  };
+in
 {
   programs.tmux = {
     enable = true;
@@ -35,6 +48,7 @@
           set -g @resurrect-capture-pane-contents 'on'
         '';
       }
+      opencodeSessions
       {
         plugin = continuum;
         extraConfig = ''
@@ -156,5 +170,5 @@
     '';
   };
 
-  home.packages = with pkgs; [ sesh ];
+  home.packages = with pkgs; [ sesh sqlite ];
 }
