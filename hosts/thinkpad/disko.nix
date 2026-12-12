@@ -1,6 +1,6 @@
 # Declarative partitioning for the internal NVMe (nix-community/disko).
-# Full wipe: GPT with a 1 GiB EFI System Partition + ext4 root (no swap
-# partition — zramSwap handles swap, see modules/common.nix).
+# Full wipe: GPT with a 1 GiB EFI System Partition + ext4 root. Hibernation
+# uses a swap file on root, declared in configuration.nix, alongside zram.
 #
 # ⚠ `device` MUST match the install target. On the T14 the internal disk is
 #   /dev/nvme0n1; confirm with `lsblk` from the live USB before running disko.

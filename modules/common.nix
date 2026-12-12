@@ -29,7 +29,7 @@
   i18n.defaultLocale = "en_DK.UTF-8";
   console.keyMap = "us";
 
-  # --- Compressed RAM swap (matches the current machine; no disk swap) ---
+  # --- Compressed RAM swap (hosts can add lower-priority disk swap) ---
   zramSwap.enable = true;
 
   # --- External drives: mount NTFS + exFAT USB sticks / SD cards ---

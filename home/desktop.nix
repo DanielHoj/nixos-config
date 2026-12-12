@@ -24,12 +24,14 @@ let
       | ${pkgs.wl-clipboard}/bin/wl-copy
   '';
 
+  # Follow logind's sleep policy for both manual and idle sleep.
+  sleepCommand = "systemctl sleep";
   power-menu = pkgs.writeShellScriptBin "power-menu" ''
     choice=$(printf " Lock\n Suspend\n Reboot\n Shutdown\n Logout" \
       | ${pkgs.fuzzel}/bin/fuzzel --dmenu --prompt "power ")
     case "$choice" in
       *Lock)     ${pkgs.swaylock-effects}/bin/swaylock -f ;;
-      *Suspend)  systemctl suspend ;;
+      *Suspend)  ${sleepCommand} ;;
       *Reboot)   systemctl reboot ;;
       *Shutdown) systemctl poweroff ;;
       *Logout)   niri msg action quit ;;
@@ -56,7 +58,7 @@ in
     enable = true;
     timeouts = [
       { timeout = 900; command = "${pkgs.swaylock-effects}/bin/swaylock -f"; }
-      { timeout = 1800; command = "systemctl suspend"; }
+      { timeout = 1800; command = sleepCommand; }
     ];
     # New syntax: attrset keyed by event name (was a list of { event = ...; }).
     events = {

@@ -186,11 +186,20 @@ Set the **root** password when prompted. Then `sudo reboot` and remove the USB.
 > `.sops.yaml`, `sops updatekeys secrets/secrets.yaml`, then declare the secret.
 
 ### Post-install validation checklist
-- [ ] niri session starts (greetd → tuigreet → niri), waybar visible
+- [ ] greetd opens the login screen, niri starts after login and waybar is visible
+- [ ] `systemctl --user is-active niri-flake-polkit.service` reports active
+- [ ] `docker info` starts the daemon on first use via `docker.socket`
 - [ ] WiFi (AX201) + Bluetooth work
 - [ ] Audio (PipeWire) — `pavucontrol`
 - [ ] Brightness keys (`brightnessctl` / swayosd), volume keys
 - [ ] Suspend/resume (lid close) — needs the BIOS Sleep State = Linux from 3.2
+- [ ] `swapon --show` lists zram above `/var/lib/swapfile` in priority. The first
+      boot allocates 32 GiB on the unencrypted root filesystem. Swap and the
+      hibernation image are therefore readable with offline access to the disk.
+- [ ] Save work, run `systemctl hibernate`, power back on and confirm the same
+      locked session resumes. The systemd initrd gets the swap offset from EFI.
+      Lid close, the power menu and idle sleep request suspend first, then
+      hibernation after two hours on battery, with plain suspend as fallback.
 - [ ] Intel GPU accel — `nix-shell -p libva-utils --run vainfo`
 - [ ] Trackpoint/touchpad, keyd remaps (Caps→Esc/Super), compose key (æøå)
 - [ ] `nixos-rebuild switch` from `~/nixos-config` succeeds

@@ -1,0 +1,24 @@
+Treat multiple paths to the same service file as one registration. Keep
+reporting duplicate names from distinct files and failed stat lookups.
+
+--- a/src/launch/launcher.c
++++ b/src/launch/launcher.c
+@@ -11,3 +11,4 @@
+ #include <sys/prctl.h>
++#include <sys/stat.h>
+ #include <sys/un.h>
+ #include <sys/wait.h>
+@@ -737,6 +738,13 @@
+                         if (r)
+                                 return error_trace(r);
+                 } else {
++                        struct stat previous, current;
++
++                        if (stat(old_service->data->path, &previous) == 0 &&
++                            stat(path, &current) == 0 &&
++                            previous.st_dev == current.st_dev && previous.st_ino == current.st_ino)
++                                return 0;
++
+                         log_append_here(&launcher->log, LOG_ERR, 0, DBUS_BROKER_CATALOG_SERVICE_INVALID);
+                         log_append_service_path(&launcher->log, path);
+                         log_append_service_name(&launcher->log, name);
