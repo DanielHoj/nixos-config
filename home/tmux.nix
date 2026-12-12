@@ -6,15 +6,56 @@
 # the headless `base` home profile too — the two pane-border colours below are
 # hardcoded kanagawa values rather than pulled from the Stylix palette.)
 let
-  # With Atuin output capture, tmux sees the proxy instead of the foreground
-  # command. Check the inner shell's foreground job so a stale title is ignored.
-  isAtuinOpenCode = pkgs.writeShellScript "tmux-is-atuin-opencode" ''
-    [[ "$1" == "atuin" ]] || exit 1
-    pane_pid=$(tmux display-message -p -t "$2" '#{pane_pid}') || exit 1
-    shell_pid=$(${pkgs.procps}/bin/pgrep -P "$pane_pid" -x zsh) || exit 1
-    ${pkgs.procps}/bin/ps --ppid "$shell_pid" -o pgid=,tpgid=,comm= |
-      ${pkgs.gawk}/bin/awk '$1 == $2 && $3 == "opencode" { found = 1 } END { exit !found }'
+  # tmux sees the Atuin proxy, whose working directory doesn't follow the shell.
+  atuinPaneState = pkgs.writeShellScript "tmux-atuin-pane-state" ''
+    shell_pid=$(${pkgs.procps}/bin/pgrep -P "$1" -x zsh) || exit 1
+    directory=$(${pkgs.coreutils}/bin/readlink "/proc/$shell_pid/cwd") || exit 1
+    [[ -d "$directory" && "$directory" != *[$'\t\n']* ]] || exit 1
+    printf ':%s\t:' "$directory"
+
+    # Record standalone foreground jobs. Don't replay background jobs or part
+    # of a pipeline, which can't be reconstructed from process arguments.
+    foreground_pid=$(
+      ${pkgs.procps}/bin/ps --ppid "$shell_pid" -o pid=,pgid=,tpgid= |
+        ${pkgs.gawk}/bin/awk '$2 == $3 && $3 > 0 { pid = $1; count++ } END { if (count == 1) print pid }'
+    )
+    if [[ -n "$foreground_pid" ]] &&
+      mapfile -d "" -t argv < "/proc/$foreground_pid/cmdline" &&
+      [[ -n "''${argv[0]}" ]]; then
+      # Use the command name so Resurrect can match it against the allowlist
+      # and relaunch via PATH, including when a Nix wrapper used a store path.
+      printf '%q' "''${argv[0]##*/}"
+      if (( ''${#argv[@]} > 1 )); then
+        printf ' %q' "''${argv[@]:1}"
+      fi
+    fi
+    printf '\n'
   '';
+
+  resurrectWithAtuin = pkgs.tmuxPlugins.resurrect.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      captureCommand=$(cat <<'EOF'
+      if [[ "$pane_command" == "atuin" ]] &&
+        IFS=$d read -r atuin_dir atuin_command < <(${atuinPaneState} "$pane_pid"); then
+        dir="$atuin_dir"
+        full_command="''${atuin_command#:}"
+        pane_command="''${full_command%% *}"
+        pane_command="''${pane_command:-atuin}"
+      else
+        full_command="$(pane_full_command "$pane_pid")"
+      fi
+      EOF
+      )
+      substituteInPlace scripts/save.sh \
+        --replace-fail 'local full_command' 'local full_command atuin_dir atuin_command' \
+        --replace-fail 'full_command="$(pane_full_command $pane_pid)"' "$captureCommand" \
+        --replace-fail 'echo $dir |' 'printf "%s\n" "$dir" |'
+      substituteInPlace scripts/restore.sh \
+        --replace-fail 'restore_pane_process "$pane_full_command" "$session_name" "$window_number" "$pane_index" "$dir"' \
+          'IFS= read dir <<< "$dir"
+          restore_pane_process "$pane_full_command" "$session_name" "$window_number" "$pane_index" "$dir"'
+    '';
+  });
 
   opencodeSessions = pkgs.tmuxPlugins.mkTmuxPlugin {
     pluginName = "opencode-sessions";
@@ -37,8 +78,6 @@ let
       EOF
       )
       substituteInPlace scripts/post_save_hook.sh \
-        --replace-fail '[[ "$pane_cmd" == "opencode" ]] && [[ "$pane_title" == "OC | "* ]]' \
-          '[[ "$pane_title" == "OC | "* ]] && { [[ "$pane_cmd" == "opencode" ]] || ${isAtuinOpenCode} "$pane_cmd" "=$sess_name:$win_idx.$pane_idx"; }' \
         --replace-fail '# --- Helper functions ---' "$tableSetup" \
         --replace-fail 'sqlite3 "$OPENCODE_DB" \' 'sqlite3 -readonly "$OPENCODE_DB" \' \
         --replace-fail 'FROM session WHERE' 'FROM $session_table WHERE'
@@ -68,9 +107,9 @@ in
         '';
       }
       {
-        plugin = resurrect;
+        plugin = resurrectWithAtuin;
         extraConfig = ''
-          set -g @resurrect-processes '~pi'
+          set -g @resurrect-processes '"~^pi([[:space:]]|$)" "~^opencode([[:space:]]|$)"'
           set -g @resurrect-strategy-nvim 'session'
           set -g @resurrect-capture-pane-contents 'on'
         '';
