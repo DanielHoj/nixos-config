@@ -6,6 +6,16 @@
 # the headless `base` home profile too — the two pane-border colours below are
 # hardcoded kanagawa values rather than pulled from the Stylix palette.)
 let
+  # With Atuin output capture, tmux sees the proxy instead of the foreground
+  # command. Check the inner shell's foreground job so a stale title is ignored.
+  isAtuinOpenCode = pkgs.writeShellScript "tmux-is-atuin-opencode" ''
+    [[ "$1" == "atuin" ]] || exit 1
+    pane_pid=$(tmux display-message -p -t "$2" '#{pane_pid}') || exit 1
+    shell_pid=$(${pkgs.procps}/bin/pgrep -P "$pane_pid" -x zsh) || exit 1
+    ${pkgs.procps}/bin/ps --ppid "$shell_pid" -o pgid=,tpgid=,comm= |
+      ${pkgs.gawk}/bin/awk '$1 == $2 && $3 == "opencode" { found = 1 } END { exit !found }'
+  '';
+
   opencodeSessions = pkgs.tmuxPlugins.mkTmuxPlugin {
     pluginName = "opencode-sessions";
     version = "unstable-2026-04-28";
@@ -16,6 +26,23 @@ let
       rev = "350fb7f748adc3b0571ea62dab79ffc40ebec5e7";
       hash = "sha256-41yxfs+2TixSQAEjMTuFjrhiGxGDOYhI5YQBPD6OwoQ=";
     };
+    postPatch = ''
+      tableSetup=$(cat <<'EOF'
+      # Prefer the V2 table when present; older OpenCode installs use session.
+      session_table=$(sqlite3 -readonly "$OPENCODE_DB" \
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('session_v2', 'session') ORDER BY name DESC LIMIT 1;") || exit 0
+      [ -n "$session_table" ] || exit 0
+
+      # --- Helper functions ---
+      EOF
+      )
+      substituteInPlace scripts/post_save_hook.sh \
+        --replace-fail '[[ "$pane_cmd" == "opencode" ]] && [[ "$pane_title" == "OC | "* ]]' \
+          '[[ "$pane_title" == "OC | "* ]] && { [[ "$pane_cmd" == "opencode" ]] || ${isAtuinOpenCode} "$pane_cmd" "=$sess_name:$win_idx.$pane_idx"; }' \
+        --replace-fail '# --- Helper functions ---' "$tableSetup" \
+        --replace-fail 'sqlite3 "$OPENCODE_DB" \' 'sqlite3 -readonly "$OPENCODE_DB" \' \
+        --replace-fail 'FROM session WHERE' 'FROM $session_table WHERE'
+    '';
   };
 in
 {
