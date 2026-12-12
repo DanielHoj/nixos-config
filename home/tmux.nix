@@ -32,6 +32,25 @@ let
     printf '\n'
   '';
 
+  navigatorHasApp = pkgs.writeShellScript "tmux-navigator-has-app" ''
+    pane_pid=$1
+    pane_tty=$2
+    uses_atuin=$3
+    pattern=$4
+
+    # Atuin runs the shell and its jobs on an inner PTY.
+    if [[ "$uses_atuin" == 1 ]]; then
+      read -r pane_tty < <(
+        ${pkgs.procps}/bin/ps --ppid "$pane_pid" -o tty= |
+          ${pkgs.gawk}/bin/awk -v outer="''${pane_tty#/dev/}" 'NF && $1 != "?" && $1 != outer { print $1; exit }'
+      ) || exit 1
+    fi
+
+    ${pkgs.procps}/bin/ps -t "$pane_tty" -o pgid=,tpgid=,state=,comm= |
+      ${pkgs.gawk}/bin/awk '$1 == $2 && $2 > 0 && $3 !~ /^[TXZ]/ { print $4 }' |
+      ${pkgs.gnugrep}/bin/grep -iqEx "$pattern"
+  '';
+
   resurrectWithAtuin = pkgs.tmuxPlugins.resurrect.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       captureCommand=$(cat <<'EOF'
@@ -95,7 +114,13 @@ in
     historyLimit = 50000;
 
     plugins = with pkgs.tmuxPlugins; [
-      vim-tmux-navigator
+      {
+        plugin = vim-tmux-navigator;
+        extraConfig = ''
+          set -g @vim_navigator_pattern '(\S+/)?g?\.?(view|l?n?vim?x?|fzf|sqlmux)(diff)?(-wrapped)?'
+          set -g @vim_navigator_check "${navigatorHasApp} '#{pane_pid}' '#{pane_tty}' '#{==:#{pane_current_command},atuin}' '@vim_navigator_pattern'"
+        '';
+      }
       yank
       tmux-which-key
       {
