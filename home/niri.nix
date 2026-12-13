@@ -71,7 +71,7 @@ in
         }
     }
 
-    spawn-at-startup "swaybg" "--mode" "fill" "--image" "/home/danielh/.local/share/wallpaper.png"
+    spawn-at-startup "swaybg" "--color" "000000"
     // waybar runs as a systemd user service (programs.waybar.systemd.enable)
     spawn-at-startup "blueman-applet"
     // niri-flake-polkit.service provides the session's authentication agent.

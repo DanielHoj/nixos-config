@@ -17,14 +17,12 @@ local lsp_servers = {
   -- "eslint",
   "gopls",
   "golangci_lint_ls",
-  "rust_analyzer",
   "nixd",
 }
 
--- sqlls (joe-re sql-language-server) isn't packaged in nixpkgs, so only enable
--- it where Mason provides it (Arch), not on NixOS.
-if not require("config.nix").is_nixos then
-  table.insert(lsp_servers, "sqlls")
+-- Rust tooling is available in the flake's rust dev shell.
+if vim.fn.executable("rust-analyzer") == 1 then
+  table.insert(lsp_servers, "rust_analyzer")
 end
 
 vim.lsp.enable(lsp_servers)

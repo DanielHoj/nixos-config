@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "session": {
+    "sidebar": "hide"
+  },
+  "tabs": {
+    "mode": "off"
+  },
+  "plugins": [
+    "opencode-vim@latest"
+  ],
+  "theme": {
+    "name": "kanagawa"
+  }
+}

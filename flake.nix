@@ -1,9 +1,7 @@
 {
-  description = "NixOS + niri configuration (VM eval, multi-host)";
+  description = "NixOS ThinkPad workstation and headless Incus homelab";
 
   inputs = {
-    # Current stable channel (25.05 went EOL ~Jan 2026). Track the branch ref
-    # directly now that we're on a live, moving channel again.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -12,9 +10,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Track niri-flake's main; its CI publishes the niri-unstable build for the
-    # locked rev to niri.cachix.org, so tracking latest keeps the cache warm
-    # (we consume niri-flake.packages.*, not the overlay — see desktop-niri.nix).
+    # Use the flake's own packages to match its binary cache.
     niri-flake.url = "github:sodiboo/niri-flake";
 
     zen-browser = {
@@ -41,96 +37,83 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    duckdb = {
+      url = "path:./flakes/duckdb";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    sqlmux = {
+      url = "path:./flakes/sqlmux";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.duckdb.follows = "duckdb";
+    };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, niri-flake, zen-browser, stylix, nixos-hardware, disko, sops-nix, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, niri-flake, zen-browser, stylix, nixos-hardware, disko, sops-nix, duckdb, sqlmux, ... }:
     let
       system = "x86_64-linux";
 
-      # Overlay exposing nightly packages as pkgs.unstable.<name>
-      unstableOverlay = final: prev: {
-        unstable = import nixpkgs-unstable {
-          # prev.system is a deprecated alias; use the host platform form.
-          system = prev.stdenv.hostPlatform.system;
-          config.allowUnfree = true;
-        };
+      pkgs = nixpkgs.legacyPackages.${system};
+      unstable = import nixpkgs-unstable {
+        inherit system;
+        config.allowUnfree = true;
       };
-
-      # Modules EVERY host shares (desktop or headless): the unstable overlay,
-      # the common base system, and Home Manager wiring. The home *profile* is
-      # chosen per host (dev base for headless, desktop for graphical).
-      baseModules = [
-        { nixpkgs.overlays = [ unstableOverlay ]; }
+      common = [
         ./modules/common.nix
-
-        # Declarative secrets (age via SSH host key); consumed by modules/sops.nix.
+        disko.nixosModules.disko
         sops-nix.nixosModules.sops
         ./modules/sops.nix
-
         home-manager.nixosModules.home-manager
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
-          # Back up (don't clobber) any pre-existing unmanaged dotfile HM
-          # wants to take over, e.g. atuin's runtime-created config.toml.
           home-manager.backupFileExtension = "backup";
-          home-manager.extraSpecialArgs = { inherit zen-browser; };
+          home-manager.users.danielh = import ./home/profiles/base.nix;
         }
       ];
-
-      # Modules only graphical hosts need: niri (overlay + module + cache),
-      # Stylix theming, the niri desktop, keyd remaps, and dev services.
-      desktopModules = [
-        { nixpkgs.overlays = [ niri-flake.overlays.niri ]; }
-        niri-flake.nixosModules.niri
-        stylix.nixosModules.stylix
-        ./modules/desktop-niri.nix
-        ./modules/dev-services.nix
-        ./modules/keyd.nix
-        ./modules/stylix.nix
-      ];
-
-      # Build a host: pick its home profile, whether it's a desktop, and its
-      # host-specific system modules (hardware, hostname, disko…).
-      mkHost = { profile, systemModules ? [], desktop ? true }:
-        nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = { inherit niri-flake; };
-          modules =
-            baseModules
-            ++ nixpkgs.lib.optionals desktop desktopModules
-            ++ [ { home-manager.users.danielh = import profile; } ]
-            ++ systemModules;
-        };
     in
     {
+      packages.${system} = {
+        inherit (duckdb.packages.${system}) duckdb;
+        inherit (sqlmux.packages.${system}) sqlmux;
+      };
+
+      devShells.${system}.rust = pkgs.mkShell {
+        packages = with pkgs; [
+          rustc cargo rustfmt clippy rust-analyzer
+          (writeShellScriptBin "codelldb" ''
+            exec ${vscode-extensions.vadimcn.vscode-lldb}/share/vscode/extensions/vadimcn.vscode-lldb/adapter/codelldb "$@"
+          '')
+        ];
+      };
+
       nixosConfigurations = {
-        # QEMU eval VM (desktop).
-        nixos-vm = mkHost {
-          profile = ./home/profiles/desktop.nix;
-          systemModules = [ ./hosts/nixos-vm/configuration.nix ];
-        };
-
-        # ThinkPad T14 Gen 2i — bare-metal desktop (migration target).
-        thinkpad = mkHost {
-          profile = ./home/profiles/desktop.nix;
-          systemModules = [
+        thinkpad = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = { inherit niri-flake; };
+          modules = common ++ [
             ./hosts/thinkpad/configuration.nix
-            # nixos-hardware only exposes gen-specific T14 Intel modules; import
-            # the generic t14/intel dir (t14 base + common-cpu-intel + gpu-intel).
             "${nixos-hardware}/lenovo/thinkpad/t14/intel"
-            disko.nixosModules.disko
+            niri-flake.nixosModules.niri
+            stylix.nixosModules.stylix
+            ./modules/desktop-niri.nix
+            ./modules/dev-services.nix
+            ./modules/keyd.nix
+            ./modules/stylix.nix
+            {
+              home-manager.extraSpecialArgs = {
+                inherit unstable zen-browser;
+                databasePackages = self.packages.${system};
+              };
+              home-manager.users.danielh = import ./home/profiles/desktop.nix;
+            }
           ];
         };
 
-        # ThinkCentre M75q homelab — headless NixOS hypervisor (Incus + Talos).
-        homelab = mkHost {
-          desktop = false;
-          profile = ./home/profiles/base.nix;
-          systemModules = [
-            ./hosts/homelab/configuration.nix
-            disko.nixosModules.disko
-          ];
+        homelab = nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = common ++ [ ./hosts/homelab/configuration.nix ];
         };
       };
     };

@@ -1,6 +1,4 @@
-{ config, pkgs, lib, ... }:
-# Base system config shared by every host (VM + bare metal). Host-specific bits
-# (hostname, initial password, guest agents, hardware) live in hosts/<host>/.
+{ pkgs, ... }:
 {
   imports = [ ./tailscale.nix ];
 
@@ -29,17 +27,13 @@
   i18n.defaultLocale = "en_DK.UTF-8";
   console.keyMap = "us";
 
-  # --- Compressed RAM swap (hosts can add lower-priority disk swap) ---
   zramSwap.enable = true;
-
-  # --- External drives: mount NTFS + exFAT USB sticks / SD cards ---
-  boot.supportedFilesystems = [ "ntfs" "exfat" ];
 
   # --- User ---
   users.users.danielh = {
     isNormalUser = true;
     description = "danielh";
-    extraGroups = [ "wheel" "networkmanager" "video" ];
+    extraGroups = [ "wheel" "networkmanager" ];
     shell = pkgs.zsh;
     # Host SSH key so a workstation can drive this box over SSH.
     openssh.authorizedKeys.keys = [
@@ -48,23 +42,10 @@
   };
   programs.zsh.enable = true;
 
-  # --- Bluetooth ---
-  hardware.bluetooth.enable = true;
-  services.blueman.enable = true;
-
-  # --- Desktop integration services ---
-  services.upower.enable = true;    # battery status (waybar) + power events
-  services.udisks2.enable = true;   # removable-drive mounting (backs udiskie)
-  services.gvfs.enable = true;      # trash, MTP (phones), network shares (yazi)
-  programs.nix-ld.enable = true;    # run foreign/FHS dynamic binaries (dev tooling)
-
-  # --- SSH (key-only; the authorized key above is the sole way in) ---
+  # Passwords are set locally with passwd. OpenSSH accepts keys only.
   services.openssh.enable = true;
   services.openssh.settings.PasswordAuthentication = false;
   services.openssh.settings.KbdInteractiveAuthentication = false;
 
-  # --- Bootstrap tools at system level ---
-  # neovim from unstable: the nvim config targets 0.11+ APIs (vim.lsp.enable,
-  # lsp/*.lua) and modern diffopt (inline:char).
-  environment.systemPackages = with pkgs; [ git unstable.neovim ];
+  environment.systemPackages = with pkgs; [ git neovim ];
 }

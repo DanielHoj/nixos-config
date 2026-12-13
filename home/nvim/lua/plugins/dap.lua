@@ -15,19 +15,6 @@ return {
       { "mfussenegger/nvim-dap-python", lazy = true },
       "igorlfs/nvim-dap-view",
       "leoluz/nvim-dap-go",
-      {
-        "jay-babu/mason-nvim-dap.nvim",
-        -- NixOS: js-debug-adapter comes from Nix (vscode-js-debug), so skip
-        -- Mason entirely. On Arch this stays enabled as before.
-        enabled = not require("config.nix").is_nixos,
-        dependencies = { "mason-org/mason.nvim" },
-        opts = {
-          -- Mason-managed DAP adapters. Delve lives in ~/go/bin already.
-          -- debugpy is installed by dap-python through the project venv.
-          ensure_installed = { "js-debug-adapter" },
-          handlers = {}, -- skip auto-config; we wire each adapter ourselves
-        },
-      },
     },
     keys = {
       { "<M-d>c", desc = "DAP: [c]ontinue" },
@@ -154,7 +141,7 @@ return {
       })
 
       -- ── Rust via codelldb ──────────────────────────────────────────────
-      -- codelldb comes from Nix (nixos-config nvim-tools.nix) and is on PATH.
+      -- Provided by the Rust dev shell.
 
       local codelldb = vim.fn.exepath("codelldb")
       if codelldb ~= "" then
@@ -193,19 +180,9 @@ return {
 
       -- ── Frontend (vue / ts / tsx / js) via vscode-js-debug ─────────────
 
-      -- Resolve the vscode-js-debug DAP server. On NixOS it comes from Nix as a
-      -- `js-debug` wrapper on PATH (nixos-config nvim-tools.nix); on Arch, Mason
-      -- installs it under stdpath('data'). Either way it takes the port as argv.
       local js_debug_exe = vim.fn.exepath("js-debug")
-      local mason_js = vim.fn.stdpath("data") .. "/mason/packages/js-debug-adapter"
-      local js_exec
       if js_debug_exe ~= "" then
-        js_exec = { command = js_debug_exe, args = { "${port}" } }
-      elseif vim.fn.isdirectory(mason_js) == 1 then
-        js_exec = { command = "node", args = { mason_js .. "/js-debug/src/dapDebugServer.js", "${port}" } }
-      end
-
-      if js_exec then
+        local js_exec = { command = js_debug_exe, args = { "${port}" } }
         for _, adapter in ipairs({ "pwa-chrome", "pwa-node" }) do
           dap.adapters[adapter] = {
             type = "server",

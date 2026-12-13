@@ -1,5 +1,5 @@
 -- Prefer project-local vue-language-server (version-matched to the
--- project's @vue/language-core). Fall back to global Mason/npm install.
+-- project's @vue/language-core). Fall back to the Nix package.
 local function vue_ls_cmd()
   local cwd = vim.fn.getcwd()
   local candidates = {
@@ -27,8 +27,7 @@ local function tsserver_lib()
       return path
     end
   end
-  return vim.fn.stdpath("data")
-      .. "/mason/packages/typescript-language-server/node_modules/typescript/lib"
+  return vim.env.TYPESCRIPT_SDK
 end
 
 return {

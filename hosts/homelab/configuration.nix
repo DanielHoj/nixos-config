@@ -1,8 +1,7 @@
-{ config, pkgs, lib, ... }:
+{ config, ... }:
 # Lenovo ThinkCentre M75q Gen 2 Tiny (AMD Ryzen 5 Pro 5650GE, 64 GB) — headless
 # homelab node: a NixOS hypervisor (Incus) running a Talos k8s test cluster that
-# mirrors the Hetzner prod box. No desktop; the dev env comes from the `base`
-# home profile (SSH in for the same shell/nvim/tmux/toolchains).
+# mirrors the Hetzner prod box. Uses the headless home profile.
 {
   imports = [
     ./hardware-configuration.nix
@@ -21,10 +20,6 @@
   # tank is a DATA pool (root is ext4): never auto-import it from the initrd.
   # (Default flips to false in 26.11; set it now.)
   boot.zfs.forceImportRoot = false;
-
-  # Bootstrap password — change with `passwd` after first boot (SSH key is the
-  # real access path; see modules/common.nix authorizedKeys).
-  users.users.danielh.initialPassword = "changeme";
 
   # This box is the tailnet's gateway into the lab: forward/advertise routes
   # (subnet router) and offer itself as an exit node. Advertising the Incus

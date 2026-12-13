@@ -1,17 +1,20 @@
-{ config, pkgs, lib, ... }:
-# Desktop home profile: the base dev env + the niri graphical environment
-# (bar, launcher, terminal, browser, wallpaper, themed apps). Used by the
-# physical desktop hosts (ThinkPad, eval VM); the headless homelab uses ./base.nix.
+{ config, pkgs, ... }:
+# Workstation additions to the shared base profile.
 let
   c = config.lib.stylix.colors.withHashtag;
 in
 {
   imports = [
-    ./base.nix
+    ../shell.nix
+    ../dev.nix
+    ../nvim-tools.nix
+    ../tmux.nix
     ../niri.nix
     ../desktop.nix
     ../zen.nix
   ];
+
+  xdg.configFile."opencode/cli.json".source = ../opencode/cli.json;
 
   # Create ~/Downloads, ~/Documents, ~/Pictures, etc. on a fresh install.
   xdg.userDirs.enable = true;
@@ -33,7 +36,7 @@ in
   # --- Media player (Stylix-themed) ---
   programs.mpv.enable = true;
 
-  # --- PDF viewer (Stylix-themed; replaces KDE okular) ---
+  # --- PDF viewer ---
   programs.zathura.enable = true;
 
   # --- Launcher (fuzzel; notifications via swaync in ./desktop.nix) ---
@@ -90,7 +93,6 @@ in
       pulseaudio.on-scroll-up = "swayosd-client --output-volume raise";
       pulseaudio.on-scroll-down = "swayosd-client --output-volume lower";
 
-      # battery: hidden on desktops/VMs with no battery; shows on the ThinkPad.
       battery.format = "{icon} {capacity}%";
       battery.format-charging = "󰂄 {capacity}%";
       battery.format-plugged = "󰚥 {capacity}%";
@@ -142,21 +144,15 @@ in
 
   # niri config is in ./niri.nix (colors follow Stylix).
 
-  # --- Wallpaper (referenced by swaybg in niri config) ---
-  # Hokusai's "Great Wave off Kanagawa" (public domain), converted to an inverted
-  # grayscale: the wave's dark contour lines become light linework on a dark
-  # field (~23% brightness) — a monochrome fit for the dark kanagawa theme.
-  home.file.".local/share/wallpaper.png".source = ../wallpapers/kanagawa-bw.jpg;
-
   home.packages = with pkgs; [
-    # btop + yazi live in ./base.nix (wanted on headless hosts too).
     wl-clipboard              # niri/wayland clipboard
     brightnessctl
     swaybg                    # wallpaper
     pavucontrol               # audio GUI (waybar click target)
     easyeffects               # PipeWire EQ/effects
     obsidian                  # notes (unfree)
-    imv                       # Wayland image viewer (replaces KDE gwenview)
+    imv                       # Wayland image viewer
+    meld                      # visual diff / merge
     networkmanagerapplet      # nm-applet + nm-connection-editor (GUI wifi)
     google-chrome             # secondary browser (unfree); Zen is primary (./zen.nix)
     # Zen browser is configured in ./zen.nix (HM module installs the package).

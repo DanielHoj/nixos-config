@@ -1,10 +1,5 @@
-{ config, pkgs, lib, ... }:
-# tmux ported from ~/dotfiles/tmux/.tmux.conf into native HM.
-# Status-bar colors come from Stylix (targets.tmux). Plugins not in nixpkgs
-# (ukiyo theme, tmux-line-numbers, agent-indicator) are dropped; ukiyo is
-# replaced by the Stylix theme. (Kept Stylix-independent so this module works in
-# the headless `base` home profile too — the two pane-border colours below are
-# hardcoded kanagawa values rather than pulled from the Stylix palette.)
+{ config, pkgs, ... }:
+# Workstation tmux integrations for Atuin, Neovim and Wayland.
 let
   # tmux sees the Atuin proxy, whose working directory doesn't follow the shell.
   atuinPaneState = pkgs.writeShellScript "tmux-atuin-pane-state" ''
@@ -105,7 +100,6 @@ let
 in
 {
   programs.tmux = {
-    enable = true;
     baseIndex = 1;
     keyMode = "vi";
     mouse = true;
@@ -178,8 +172,8 @@ in
       # HALF the shared divider to point at the active pane — reads as a glitch.
       # Turn it off; distinguish the active pane by a clear accent border instead.
       set -g pane-border-indicators off
-      set -g pane-active-border-style "fg=#7e9cd8"   # kanagawa crystalBlue
-      set -g pane-border-style "fg=#54546d"          # kanagawa sumiInk4 (dim)
+      set -g pane-active-border-style "fg=${config.lib.stylix.colors.withHashtag.base0D}"
+      set -g pane-border-style "fg=${config.lib.stylix.colors.withHashtag.base03}"
 
       # Terminal / color / nvim integration
       set -ga terminal-overrides ",*256col*:Tc"

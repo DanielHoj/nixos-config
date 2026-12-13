@@ -1,8 +1,5 @@
-{ config, pkgs, lib, ... }:
-# Centralized theming. Change `base16Scheme` to re-theme the whole desktop
-# (ghostty, tmux, mako, fuzzel, GTK, waybar, niri) in one place, then rebuild.
-# Swap nord.yaml for e.g. catppuccin-mocha.yaml / kanagawa.yaml /
-# tokyo-night-dark.yaml — see ${pkgs.base16-schemes}/share/themes/.
+{ pkgs, ... }:
+# Shared palette for terminal, desktop apps, waybar and niri.
 {
   stylix = {
     enable = true;

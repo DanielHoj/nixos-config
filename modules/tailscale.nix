@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ lib, ... }:
 # Tailscale — a WireGuard mesh so every host is reachable by its stable tailnet
 # name (MagicDNS) from anywhere, no port-forwarding. This is how the laptops
 # reach the *headless* homelab: `ssh danielh@homelab` just works off-LAN.
@@ -22,7 +22,7 @@
 
     # NOTE: headless auto-enrolment (authKeyFile = the sops tailscale-authkey) is
     # set per-host where it's wanted — see hosts/homelab. Interactive hosts (the
-    # laptops, the eval VM) enrol once by hand: `sudo tailscale up --ssh`, which
+    # ThinkPad) enrol once by hand: `sudo tailscale up --ssh`, which
     # avoids a failed autoconnect unit while the committed key is a placeholder.
   };
 
@@ -33,6 +33,4 @@
   # harmless on pure clients.
   networking.firewall.checkReversePath = "loose";
 
-  # Keep the CLI on PATH for manual `tailscale status` / enrollment.
-  environment.systemPackages = [ pkgs.tailscale ];
 }

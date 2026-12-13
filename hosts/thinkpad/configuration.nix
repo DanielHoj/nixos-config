@@ -1,7 +1,5 @@
 { config, pkgs, lib, ... }:
-# ThinkPad T14 Gen 2i (Intel i7-1185G7, Iris Xe, AX201). CPU/GPU/SSD/backlight
-# tuning comes from nixos-hardware.nixosModules.lenovo-thinkpad-t14-intel
-# (wired in flake.nix). Partitioning is declarative in ./disko.nix.
+# ThinkPad T14 Gen 2i (Intel i7-1185G7, Iris Xe, AX201).
 {
   imports = [
     ./hardware-configuration.nix
@@ -12,13 +10,8 @@
 
   # Keep the generation menu available, but don't wait five seconds every boot.
   boot.loader.timeout = 1;
-  # Start Docker on socket access instead of waiting for network-online at boot.
-  virtualisation.docker.enableOnBoot = false;
   # Type=idle delays the greeter while unrelated boot jobs run.
   systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
-
-  # Bootstrap password — CHANGE with `passwd` immediately after first boot.
-  users.users.danielh.initialPassword = "changeme";
 
   # WiFi/Bluetooth (AX201) + CPU microcode firmware.
   hardware.enableRedistributableFirmware = true;
@@ -43,6 +36,7 @@
   );
 
   # --- Laptop power / thermal ---
+  services.upower.enable = true;
   # TLP for battery longevity (charge stops at 80%). Note: TLP and
   # power-profiles-daemon are mutually exclusive — TLP is set-and-forget.
   services.tlp = {
@@ -62,6 +56,10 @@
   };
   # ThinkPad DYTC handles thermal policy; thermald refuses this platform.
   services.fwupd.enable = true;      # LVFS firmware updates (ThinkPad)
+  # systemd-boot cleans EFI/nixos on rebuild, even when fwupd has scheduled
+  # a capsule. Restore the updater referenced by the firmware's BootNext entry.
+  boot.loader.systemd-boot.extraFiles."EFI/nixos/fwupdx64.efi" =
+    "${config.services.fwupd.package.fwupd-efi}/libexec/fwupd/efi/fwupdx64.efi";
 
   # Prefer zram for paging. The systemd initrd reads the ext4 swap file's
   # location and offset from the HibernateLocation EFI variable on resume.

@@ -45,5 +45,4 @@ keymap.set("n", "<leader>dp", function() vim.diagnostic.jump({ count = -1, float
 
 -- Toggle tools
 keymap.set("n", "<leader>tl", ":Lazy<CR>", { desc = "Open Lazy.nvim plugin manager" })
-keymap.set("n", "<leader>tm", ":Mason<CR>", { desc = "Open Mason.nvim package manager" })
 
