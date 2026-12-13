@@ -3,15 +3,21 @@
 # clipboard history, screenshots, power menu, night light. Menus use fuzzel.
 let
   screenshot-menu = pkgs.writeShellScriptBin "screenshot-menu" ''
+    set -eo pipefail
+    choice=$(printf " region → clipboard\n region → file\n region → annotate\n screen → file" \
+      | ${pkgs.fuzzel}/bin/fuzzel --dmenu --prompt "screenshot ") || exit 0
+    if [[ "$choice" == *"region → "* ]]; then
+      region=$(${pkgs.slurp}/bin/slurp) || exit 0
+    fi
     dir="$HOME/Pictures"; mkdir -p "$dir"
     file="$dir/screenshot-$(date +%Y-%m-%d-%H-%M-%S).png"
-    choice=$(printf " region → clipboard\n region → file\n screen → file" \
-      | ${pkgs.fuzzel}/bin/fuzzel --dmenu --prompt "screenshot ")
     case "$choice" in
-      *"region → clipboard") ${pkgs.grim}/bin/grim -g "$(${pkgs.slurp}/bin/slurp)" - | ${pkgs.wl-clipboard}/bin/wl-copy
+      *"region → clipboard") ${pkgs.grim}/bin/grim -g "$region" - | ${pkgs.wl-clipboard}/bin/wl-copy
         ${pkgs.libnotify}/bin/notify-send "Screenshot" "Region copied to clipboard" ;;
-      *"region → file") ${pkgs.grim}/bin/grim -g "$(${pkgs.slurp}/bin/slurp)" "$file"
+      *"region → file") ${pkgs.grim}/bin/grim -g "$region" "$file"
         ${pkgs.libnotify}/bin/notify-send "Screenshot" "Saved $file" ;;
+      *"region → annotate") ${pkgs.grim}/bin/grim -g "$region" - \
+        | ${pkgs.satty}/bin/satty --filename - --output-filename "$file" ;;
       *"screen → file") ${pkgs.grim}/bin/grim "$file"
         ${pkgs.libnotify}/bin/notify-send "Screenshot" "Saved $file" ;;
     esac
@@ -95,6 +101,7 @@ in
     power-menu
     pkgs.grim
     pkgs.slurp
+    pkgs.satty
     pkgs.libnotify
   ];
 }

@@ -23,10 +23,22 @@
     unstable.claude-code # Claude Code CLI (unfree; unstable = frequent releases)
     bubblewrap # bwrap unprivileged sandboxing
 
-    # --- General CLI utilities ---
+    # --- Services and APIs ---
+    lazydocker
+    lnav
+    posting
+    xh
+    yq-go
+
+    # --- Databases and data exploration ---
     postgresql # psql client for the per-project docker postgres
     databasePackages.duckdb
     databasePackages.sqlmux
+    visidata # vd
+    xan
+
+    # --- General CLI utilities ---
+    nix-tree
     psmisc # fuser (port cleanup in make dev / worktree-teardown)
     gh # GitHub CLI
     tldr # concise command examples

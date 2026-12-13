@@ -8,6 +8,11 @@
 
   networking.hostName = "thinkpad";
 
+  programs.nh = {
+    enable = true;
+    flake = "/home/danielh/nixos-config";
+  };
+
   # Keep the generation menu available, but don't wait five seconds every boot.
   boot.loader.timeout = 1;
   # Type=idle delays the greeter while unrelated boot jobs run.

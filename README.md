@@ -19,6 +19,13 @@ For a desktop or kernel update, use `sudo nixos-rebuild boot --flake .#thinkpad`
 close Zen and reboot. For smaller changes, close Zen before
 `sudo nixos-rebuild switch --flake .#thinkpad` so Home Manager can update its
 session and shortcuts. Start a new login session to pick up PATH changes.
+On the ThinkPad, `nh os build`, `nh os switch` and `nh os boot` use
+`~/nixos-config` from any directory. Use `nix-tree /run/current-system`
+to explore the running system's dependencies.
+
+Press Ctrl+T in Zsh to preview files with bat, or Print → **region → annotate**
+to mark up a screenshot in Satty before copying or saving it.
+
 The Neovim config is live-linked to `~/nixos-config/home/nvim` so edits and
 `lazy-lock.json` updates are immediately visible in Git.
 

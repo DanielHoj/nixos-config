@@ -158,6 +158,15 @@ in
     nix-direnv.enable = true;
   };
 
+  programs.bat.enable = true;
+  programs.fzf.fileWidgetOptions = [
+    "--preview 'if [ -d {} ]; then eza --color=always -- {}; else bat --color=always --paging=never --line-range=:300 -- {}; fi'"
+  ];
+
+  programs.delta = {
+    enable = true;
+    enableGitIntegration = true;
+  };
   programs.lazygit.enable = true;
   programs.pay-respects = {
     enable = true;
@@ -176,5 +185,5 @@ in
     "${config.home.homeDirectory}/.npm-global/bin"
   ];
 
-  home.packages = [ unstable.rtk ];
+  home.packages = [ pkgs.dust unstable.rtk ];
 }
