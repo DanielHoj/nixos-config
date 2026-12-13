@@ -9,7 +9,7 @@ return {
   },
   settings = {
     ["rust-analyzer"] = {
-      -- Lint with clippy on save (needs `clippy` on PATH — from nixos-config dev.nix).
+      -- Clippy comes from the Rust dev shell.
       checkOnSave = true,
       check = { command = "clippy" },
       cargo = { allFeatures = true, buildScripts = { enable = true } },

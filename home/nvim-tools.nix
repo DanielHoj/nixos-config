@@ -4,8 +4,11 @@
   xdg.configFile."nvim".source =
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-config/home/nvim";
 
-  # Vue prefers the project's TypeScript version and otherwise uses this SDK.
-  home.sessionVariables.TYPESCRIPT_SDK = "${pkgs.typescript}/lib/node_modules/typescript/lib";
+  # tsserver needs the directory containing node_modules/@vue/typescript-plugin.
+  home.sessionVariables = {
+    VUE_LANGUAGE_SERVER_ROOT = "${pkgs.vue-language-server}/lib/language-tools/packages/language-server";
+    TYPESCRIPT_SDK = "${pkgs.typescript}/lib/node_modules/typescript/lib";
+  };
 
   home.packages = with pkgs; [
     basedpyright
@@ -18,7 +21,9 @@
 
     # --- DAP adapters ---
     vscode-js-debug                              # frontend JS/TS
-    (python3.withPackages (ps: [ ps.debugpy ]))  # Python fallback adapter
+    (python3.withPackages (ps: [ ps.debugpy ]))  # adapter independent of the debuggee
+
+    trash-cli # Snacks Explorer: recoverable deletions
 
     # --- tree-sitter CLI (builds nvim-treesitter parsers; needs gcc from ./dev.nix) ---
     tree-sitter

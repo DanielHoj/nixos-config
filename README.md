@@ -46,6 +46,32 @@ Alternatively, add `use flake "$HOME/nixos-config#rust"` to a project's `.envrc`
 and run `direnv allow`. DuckDB and sqlmux can also be run independently with
 `nix run ~/nixos-config#duckdb` and `nix run ~/nixos-config#sqlmux`.
 
+### Neovim
+
+Nix supplies the executables and the Vue TypeScript plugin fallback. Lua config
+lives under `home/nvim/`: `lua/config/` for editor behavior and debug adapters,
+`lua/plugins/` for lazy.nvim specs, `lsp/` for native clients. Use `:Lazy restore`
+to restore `lazy-lock.json`, or `:Lazy update` and review the lockfile diff.
+Conform handles saves, with LSP fallback, except in `generated/` and `node_modules/`.
+
+For ME3CS, run `uv sync --locked --managed-python --python 3.14` in `workers/`
+in each worktree. The editor picks up the local `.venv` for BasedPyright,
+mypy, tests and Python launches. The Nix `debugpy-adapter` runs separately.
+`:ActivateEnv` also makes that environment available to new Neovim terminals.
+
+| Keys | Action |
+| --- | --- |
+| `Space Space`, `Space /`, `Space e` | Smart file picker, grep, explorer (trash-cli for deletion) |
+| `Esc`, `grr`, `grn`, `gra` | Clear search highlights, references, rename, code actions |
+| `Ctrl+Space`, `Ctrl+y` | Open completion, accept |
+| `Space cf` | Format buffer or selection |
+| `Space tf`, `Space tr` | Test saved file (pytest/Vitest) or package (Go/Rust), repeat last run |
+| `Space td`, `Space tm` | Toggle in-memory DuckDB or sqlmux |
+| `Space ps`, `Space pr` | Save/restore a session for the current directory under Neovim's state directory |
+| `Alt+d` then `c`, `b`, `u`, `s` | Start/continue, breakpoint, debug UI, stop |
+| `Alt+Enter` in Python | Evaluate line/selection when paused, otherwise launch just that code |
+| `dd` in quickfix/location list | Remove the current entry |
+
 ## Recovery
 
 Hold Space during boot to reveal the systemd-boot menu and select a known-good

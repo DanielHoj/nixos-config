@@ -70,7 +70,7 @@ opt.iskeyword:append("-")
 opt.mouse = ""
 
 -- Session Management
-opt.sessionoptions = "blank,buffers,curdir,folds,help,tabpages,winsize,winpos,terminal,localoptions"
+opt.sessionoptions = "buffers,curdir,folds,tabpages,winsize"
 
 -- Update time
 opt.updatetime = 250
@@ -81,29 +81,16 @@ vim.api.nvim_create_user_command('CdHere', function()
   print('Changed directory to: ' .. vim.fn.getcwd())
 end, {})
 
--- Set VIRTUAL_ENV + prepend its bin/ to PATH for nvim's env. This propagates
--- to `:terminal`, DAP launches, and any subprocess spawned by a plugin.
--- The previous version called `!source` in a transient subshell that exited
--- immediately, so it had no effect.
+-- Opt in to changing the environment of future terminals and subprocesses.
+local original_path = vim.env.PATH
 vim.api.nvim_create_user_command('ActivateEnv', function()
-  local cwd = vim.fn.getcwd()
-  local venv_dirs = { ".venv", "venv", "env" }
-  local found_venv = nil
-
-  for _, dir in ipairs(venv_dirs) do
-    local venv_path = cwd .. "/" .. dir
-    if vim.fn.isdirectory(venv_path) == 1 then
-      found_venv = venv_path
-      break
-    end
-  end
-
-  if not found_venv then
-    vim.notify("No virtual environment found in " .. cwd, vim.log.levels.WARN)
+  local py = require("utils.python")
+  local venv = py.venv(py.root())
+  if not venv then
+    vim.notify("No virtual environment found in " .. py.root(), vim.log.levels.WARN)
     return
   end
-
-  vim.env.VIRTUAL_ENV = found_venv
-  vim.env.PATH = found_venv .. "/bin:" .. vim.env.PATH
-  vim.notify("Activated venv: " .. found_venv, vim.log.levels.INFO)
+  vim.env.VIRTUAL_ENV = venv
+  vim.env.PATH = venv .. "/bin:" .. original_path
+  vim.notify("Activated venv: " .. venv)
 end, {})

@@ -22,11 +22,6 @@ return {
     scroll = { enabled = false },
     statuscolumn = { enabled = false },
     words = { enabled = false },
-    styles = {
-      notification = {
-        -- wo = { wrap = true } -- Wrap notifications
-      }
-    }
   },
   keys = {
     -- Top Pickers & Explorer
@@ -104,7 +99,7 @@ return {
     -- LSP
     { "gd",         function() Snacks.picker.lsp_definitions() end,                         desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,                        desc = "Goto Declaration" },
-    { "gr",         function() Snacks.picker.lsp_references() end,                          nowait = true,                     desc = "References" },
+    { "grr",        function() Snacks.picker.lsp_references() end,                          desc = "References" },
     { "gI",         function() Snacks.picker.lsp_implementations() end,                     desc = "Goto Implementation" },
     { "gy",         function() Snacks.picker.lsp_type_definitions() end,                    desc = "Goto T[y]pe Definition" },
     { "<leader>ss", function() Snacks.picker.lsp_symbols() end,                             desc = "LSP Symbols" },
@@ -139,39 +134,9 @@ return {
     },
   },
   init = function()
-    -- Add format on save functionality.
-    -- Filetypes handled by conform.nvim are skipped so prettier/ruff_format
-    -- aren't fighting LSP formatters for the same buffer.
-    local conform_managed = {
-      javascript = true, javascriptreact = true,
-      typescript = true, typescriptreact = true,
-      vue = true, css = true, scss = true, html = true,
-      json = true, jsonc = true, yaml = true, markdown = true,
-      python = true,
-    }
-    local format_group = vim.api.nvim_create_augroup("FormatOnSave", { clear = true })
-    vim.api.nvim_create_autocmd("BufWritePre", {
-      group = format_group,
-      callback = function()
-        if conform_managed[vim.bo.filetype] then
-          return
-        end
-        vim.lsp.buf.format({ async = false })
-      end,
-    })
-
     vim.api.nvim_create_autocmd("User", {
       pattern = "VeryLazy",
       callback = function()
-        -- Setup some globals for debugging (lazy-loaded)
-        _G.dd = function(...)
-          Snacks.debug.inspect(...)
-        end
-        _G.bt = function()
-          Snacks.debug.backtrace()
-        end
-        vim.print = _G.dd -- Override print to use snacks for `:=` command
-
         -- Create some toggle mappings
         Snacks.toggle.option("spell", { name = "Spelling" }):map("<leader>us")
         Snacks.toggle.option("wrap", { name = "Wrap" }):map("<leader>uw")

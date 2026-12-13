@@ -7,7 +7,7 @@ keymap.set("n", "<leader>ww", ":w<CR>", { desc = "Save file" })
 -- nvim 0.11+ has a built-in `gx` that opens the URL/file under the cursor
 -- via the OS handler (xdg-open on Linux). No custom mapping needed.
 keymap.set("i", "jj", "<Esc>", { desc = "Exit insert mode" })
-keymap.set("n", "<space><space>", "<cmd>set nohlsearch<CR>", { desc = "Clear search highlighting" })
+keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>", { desc = "Clear search highlighting" })
 keymap.set("n", "<leader><CR>", "o<Esc>", { desc = "Create a new line in normal mode" })
 keymap.set("v", "p", '"_dP', { desc = "Paste without overwriting register" })
 keymap.set("v", "P", '"_dP', { desc = "Paste without overwriting register" })
@@ -17,8 +17,6 @@ keymap.set("n", "<A-a>", "ggVG", { desc = "Select entire buffer" })
 -- Indent stuff
 keymap.set('v', '<', '<gv', { desc = "Indent left and keep selection" })
 keymap.set('v', '>', '>gv', { desc = "Indent right and keep selection" })
-keymap.set('n', '>', '>>', { desc = "Indent line to the right" })
-keymap.set('n', '<', '<<', { desc = "Indent line to the left" })
 
 -- Native diff keymaps
 keymap.set("n", "<leader>do", "<cmd>diffget<CR>", { desc = "Diff Obtain" })
@@ -45,4 +43,25 @@ keymap.set("n", "<leader>dp", function() vim.diagnostic.jump({ count = -1, float
 
 -- Toggle tools
 keymap.set("n", "<leader>tl", ":Lazy<CR>", { desc = "Open Lazy.nvim plugin manager" })
+keymap.set("n", "<leader>td", function() Snacks.terminal({ "duckdb", ":memory:" }) end, { desc = "DuckDB scratch database" })
+keymap.set("n", "<leader>tm", function() Snacks.terminal({ "sqlmux" }) end, { desc = "SQLmux" })
+keymap.set("n", "<leader>tf", function() require("config.tests").run() end, { desc = "Test file / package" })
+keymap.set("n", "<leader>tr", function() require("config.tests").rerun() end, { desc = "Repeat last test" })
+
+-- Keep explicit sessions outside repositories, separate for each worktree.
+local function session_path()
+  local dir = vim.fn.stdpath("state") .. "/sessions"
+  vim.fn.mkdir(dir, "p", 448)
+  return dir .. "/" .. vim.fn.sha256(vim.fn.getcwd()) .. ".vim"
+end
+
+keymap.set("n", "<leader>ps", function()
+  vim.cmd.mksession({ args = { vim.fn.fnameescape(session_path()) }, bang = true })
+  vim.notify("Session saved for " .. vim.fn.getcwd())
+end, { desc = "Save directory session" })
+keymap.set("n", "<leader>pr", function()
+  local path = session_path()
+  if vim.fn.filereadable(path) == 0 then return vim.notify("No saved session for " .. vim.fn.getcwd()) end
+  vim.cmd.source(vim.fn.fnameescape(path))
+end, { desc = "Restore directory session" })
 

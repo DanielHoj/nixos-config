@@ -1,69 +1,44 @@
--- Prefer project-local vue-language-server (version-matched to the
--- project's @vue/language-core). Fall back to the Nix package.
-local function vue_ls_cmd()
-  local cwd = vim.fn.getcwd()
-  local candidates = {
-    cwd .. "/node_modules/.bin/vue-language-server",
-    cwd .. "/frontend/node_modules/.bin/vue-language-server",
-  }
-  for _, path in ipairs(candidates) do
-    if vim.fn.executable(path) == 1 then
-      return { path, "--stdio" }
-    end
-  end
-  return { "vue-language-server", "--stdio" }
-end
+local project = require("utils.project")
 
-local function tsserver_lib()
-  -- Use project-local typescript if present so vue-language-server's
-  -- embedded language service uses the same TS as ts_ls/vue-tsc.
-  local cwd = vim.fn.getcwd()
-  local candidates = {
-    cwd .. "/node_modules/typescript/lib",
-    cwd .. "/frontend/node_modules/typescript/lib",
-  }
-  for _, path in ipairs(candidates) do
-    if vim.fn.isdirectory(path) == 1 then
-      return path
+-- Vue 3's hybrid server forwards TS requests via the editor. Match the root
+-- rather than the current buffer, which can change during an async request.
+local function forward(client, request, retries)
+  if client:is_stopped() then return end
+  local id, command, payload = unpack(request)
+  local function reply(_, result)
+    client:notify("tsserver/response", { { id, result and result.body or vim.NIL } })
+  end
+  for _, ts in ipairs(vim.lsp.get_clients({ name = "ts_ls" })) do
+    if ts.root_dir == client.root_dir then
+      ts:exec_cmd({
+        title = "Vue TypeScript request",
+        command = "typescript.tsserverRequest",
+        arguments = { command, payload },
+      }, {}, reply)
+      return
     end
   end
-  return vim.env.TYPESCRIPT_SDK
+  if retries > 0 then
+    vim.defer_fn(function() forward(client, request, retries - 1) end, 100)
+  else
+    reply()
+  end
 end
 
 return {
-  cmd = vue_ls_cmd(),
+  cmd = function(dispatchers, config)
+    local server = project.node_path(config.root_dir, ".bin/vue-language-server")
+    return vim.lsp.rpc.start({ server or "vue-language-server", "--stdio" }, dispatchers)
+  end,
   filetypes = { "vue" },
-  root_markers = { "package.json", ".git" },
-  init_options = {
-    typescript = {
-      tsdk = tsserver_lib(),
-    },
-    vue = {
-      hybridMode = true,
-    },
-  },
-  settings = {},
-  -- In hybrid mode all TS-domain requests should go to ts_ls (via the
-  -- @vue/typescript-plugin). vue_ls advertises these capabilities but
-  -- hangs on them in 3.2.5, which makes goto-def take minutes because
-  -- nvim waits for every attached server to reply. Strip the
-  -- capabilities so nvim only asks ts_ls.
-  on_attach = function(client, _)
-    if not client.server_capabilities then return end
-    local caps_to_disable = {
-      "definitionProvider",
-      "typeDefinitionProvider",
-      "referencesProvider",
-      "implementationProvider",
-      "declarationProvider",
-      "renameProvider",
-      "documentHighlightProvider",
-      "hoverProvider",
-      "signatureHelpProvider",
-      "completionProvider",
-    }
-    for _, cap in ipairs(caps_to_disable) do
-      client.server_capabilities[cap] = nil
+  root_markers = { "package.json", { "tsconfig.json", "jsconfig.json" }, ".git" },
+  before_init = function(params, config)
+    local sdk = project.node_path(config.root_dir, "typescript/lib") or vim.env.TYPESCRIPT_SDK
+    params.initializationOptions = { typescript = { tsdk = sdk } }
+  end,
+  on_init = function(client)
+    client.handlers["tsserver/request"] = function(_, params)
+      forward(client, params[1], 30)
     end
   end,
 }

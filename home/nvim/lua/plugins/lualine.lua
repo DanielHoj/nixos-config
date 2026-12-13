@@ -8,8 +8,7 @@ return {
   },
   opts = {
     options = {
-      -- For more themes, see https://github.com/nvim-lualine/lualine.nvim/blob/master/THEMES.md
-      theme = "codedark", -- "auto, tokyonight, catppuccin, codedark, nord" 
+      theme = "auto",
     },
     sections = {
       lualine_c = {

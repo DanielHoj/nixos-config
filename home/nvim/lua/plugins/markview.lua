@@ -1,4 +1,5 @@
 return {
   "OXY2DEV/markview.nvim",
-  ft = { "markdown" },
+  -- Markview defers rendering itself; replaying FileType reloads Markdown's ftplugin.
+  lazy = false,
 }
